@@ -412,6 +412,17 @@ def test_format_grouping():
     assert f"{FSize(1024 * 1024 * 1024):,K}" == "1,048,576"
 
 
+def test_format_powers_of_ten():
+    """Test that values whose unit-converted form is an exact power of 10
+    are formatted in plain decimal, not scientific notation (issue #1)"""
+    assert format(FSize(10 * 1024), "K") == "10"
+    assert format(FSize(100 * 1024), "K") == "100"
+    assert format(FSize(1000 * 1024), "K") == "1000"
+    assert format(FSize(10 * 1024 * 1024), "M") == "10"
+    assert format(FSize(10, "KB"), "K") == "10"
+    assert format(FSize(100, "KB"), "K") == "100"
+
+
 def test_format_decimal():
     """Test format with a decimal-mode FSize"""
     assert format(FSize(1, "MB"), "M") == "1"
