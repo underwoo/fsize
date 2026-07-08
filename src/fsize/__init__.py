@@ -53,13 +53,27 @@ _UNIT_POWERS: dict[str, int] = {
     "E": 6,
 }
 
-_RE_STR_PARSE = re.compile(r"(\d*\.?\d+)\s*([KkMmGgTtPpEe]?i?[Bb])?\s*$")
-_RE_UNITS = re.compile(r"([KkMmGgTtPpEe])?(i)?[Bb]$")
+_RE_STR_UNITS = re.compile(r"(?:[KkMmGgTtPpEe]i?)?[Bb]\s*$")
+_RE_UNITS = re.compile(r"(?:([KkMmGgTtPpEe])(i)?)?[Bb]$")
 _RE_FORMAT_SPEC = re.compile(
     r"^(?:(?P<fill>.)??(?P<align>[<>^])?)"
     r"(?P<width>\d+)?(?P<grouping>[_,])?"
     r"(?P<unit>[KkMmGgTtPpEe])?(?P<i>i)?(?P<b>[Bb])?$"
 )
+
+
+def _canonical_units(match: re.Match[str]) -> str:
+    """Return the canonical spelling of units matched by _RE_UNITS.
+
+    Args:
+        match (re.Match): A match object from _RE_UNITS.
+
+    Returns:
+        str: The canonical form, e.g. "KiB", "MB", or "B".
+    """
+    if match[1] is None:
+        return "B"
+    return match[1].upper() + ("i" if match[2] else "") + "B"
 
 
 class FSize(float):
@@ -79,36 +93,55 @@ class FSize(float):
         Bytes ("B").
 
         Args:
-            value (Any): The size of a file or file system.
+            value (Any): The size of a file or file system.  A string may
+                contain anything float() accepts, optionally followed by
+                units (e.g. "1.5 GiB" or "1e6 KB").
             units (str): The units of the value. Can be "KiB", "MiB", "GiB",
                 "TiB", "PiB", "EiB" or "KB", "MB", "GB", "TB", "PB", "EB".
                 The default is "B" (Bytes).
+
+        Raises:
+            ValueError: If the value cannot be converted, is negative or
+                non-finite, if the units are unknown, or if units in the
+                value string conflict with a prefixed units argument.
         """
         # Remember the source's binary/decimal mode when copying an FSize
         in_convert = value._convert if isinstance(value, FSize) else None
+        str_units = None
+        number: Any = value
+        if isinstance(value, str):
+            m = _RE_STR_UNITS.search(value)
+            if m is not None:
+                str_units = m.group(0).strip()
+                number = value[: m.start()]
         try:
-            if isinstance(value, str):
-                m = _RE_STR_PARSE.match(value)
-                if m is None:
-                    raise ValueError
-                value = m.group(1)
-                if m.group(2) is not None:
-                    units = m.group(2)
-            # Check if the value can be cast to a float
-            value = float(value)
+            number = float(number)
         except ValueError as exc:
             raise ValueError(
                 f"could not convert value to {cls.__name__}: '{value}'"
             ) from exc
         # The value must be a positive, finite number
-        if not math.isfinite(value):
-            raise ValueError(f"{cls.__name__} must be finite: {value}")
-        if value < 0:
-            raise ValueError(f"{cls.__name__} cannot be negative: {value}")
-        # Perform the conversion to Bytes based on the units given:
-        in_units = _RE_UNITS.match(units)
-        if in_units is None:
+        if not math.isfinite(number):
+            raise ValueError(f"{cls.__name__} must be finite: {number}")
+        if number < 0:
+            raise ValueError(f"{cls.__name__} cannot be negative: {number}")
+        # The units argument must always be valid, even when the value
+        # string carries its own units
+        arg_units = _RE_UNITS.match(units)
+        if arg_units is None:
             raise ValueError(f"Unknown units: {units}")
+        in_units = arg_units
+        if str_units is not None:
+            str_match = _RE_UNITS.match(str_units)
+            assert str_match is not None  # _RE_STR_UNITS guarantees this
+            if _canonical_units(arg_units) != "B" and _canonical_units(
+                str_match
+            ) != _canonical_units(arg_units):
+                raise ValueError(
+                    f"units mismatch: value has '{str_units}' but "
+                    f"units argument is '{units}'"
+                )
+            in_units = str_match
         has_i = in_units[2] is not None
         no_prefix = in_units[1] is None
         convert: float = 1024 if (has_i or no_prefix) else 1000
@@ -117,8 +150,8 @@ class FSize(float):
             convert = in_convert
         if in_units[1] is not None:
             prefix = in_units[1].upper()
-            value *= convert ** _UNIT_POWERS[prefix]
-        instance = super().__new__(cls, value)
+            number *= convert ** _UNIT_POWERS[prefix]
+        instance = super().__new__(cls, number)
         instance._convert = convert
         return instance
 

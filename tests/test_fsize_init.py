@@ -252,19 +252,79 @@ def test_string_bare_b_unit():
     assert FSize("1024 B")._convert == 1024
 
 
-def test_string_bare_b_overrides_units_param():
-    """Test that bare 'B' in string overrides the units parameter"""
-    # Bare "B" should mean bytes, regardless of the units parameter
-    assert FSize("1024 B", "MB") == 1024
-    assert FSize("1024 B", "KiB") == 1024
-    assert FSize("1024 b", "GB") == 1024
-    assert FSize("1024 B", "MB")._convert == 1024
+def test_string_units_match_ok():
+    """Test that matching string and argument units are accepted"""
+    assert FSize("1 KiB", "KiB") == 1024
+    assert FSize("1 kb", "KB") == 1000
+    assert FSize("1024 B", "B") == 1024
+    # A bare "B" argument (the default) never conflicts
+    assert FSize("1.5 GiB", "B") == FSize(1.5, "GiB")
+
+
+def test_string_units_mismatch():
+    """Test that units in the string conflicting with a prefixed units
+    argument raise ValueError"""
+    with pytest.raises(ValueError) as exc:
+        FSize("1 KiB", "MB")
+    assert "units mismatch" in str(exc.value)
+    with pytest.raises(ValueError) as exc:
+        FSize("1 KiB", "KB")
+    assert "units mismatch" in str(exc.value)
+    with pytest.raises(ValueError) as exc:
+        FSize("1024 B", "MB")
+    assert "units mismatch" in str(exc.value)
+
+
+def test_units_param_validated_with_string_units():
+    """Test that an invalid units argument raises even when the value
+    string carries its own units"""
+    with pytest.raises(ValueError) as exc:
+        FSize("1 KiB", "bogus")
+    assert "Unknown units: bogus" in str(exc.value)
+
+
+def test_invalid_unit_bare_i():
+    """Test that 'iB' without a prefix letter is rejected as units"""
+    with pytest.raises(ValueError) as exc:
+        FSize(1024, "iB")
+    assert "Unknown units: iB" in str(exc.value)
+    with pytest.raises(ValueError):
+        FSize("1 iB")
+
+
+def test_string_float_syntax():
+    """Test that strings accept anything float() accepts"""
+    assert FSize("1e6") == 1e6
+    assert FSize("1e6 MB") == 1e6 * 1000 * 1000
+    assert FSize("1.5e3 KiB") == 1.5e3 * 1024
+    assert FSize("1.") == 1
+    assert FSize("1_000") == 1000
+
+
+def test_negative_string():
+    """Test that negative string values report a negative-value error"""
+    with pytest.raises(ValueError) as exc:
+        FSize("-1")
+    assert "cannot be negative" in str(exc.value)
+    with pytest.raises(ValueError) as exc:
+        FSize("-1 KiB")
+    assert "cannot be negative" in str(exc.value)
+
+
+def test_non_finite_string():
+    """Test that non-finite strings raise the finite-value error"""
+    with pytest.raises(ValueError) as exc:
+        FSize("inf")
+    assert "must be finite" in str(exc.value)
+    with pytest.raises(ValueError) as exc:
+        FSize("nan")
+    assert "must be finite" in str(exc.value)
 
 
 def test_string_leading_whitespace():
-    """Test that a string with leading whitespace raises ValueError"""
-    with pytest.raises(ValueError):
-        FSize("  1.5 MiB")
+    """Test that a string with leading whitespace is accepted"""
+    assert FSize("  1.5 MiB") == FSize(1.5, "MiB")
+    assert FSize("  1024") == FSize(1024)
 
 
 def test_string_empty():

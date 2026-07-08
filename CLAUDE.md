@@ -50,6 +50,12 @@ bytes. The value must be finite and non-negative.
 
 - Accepts a numeric value, a string like `"1.5 GiB"`, or another `FSize`
   (which keeps the source's `_convert` unless prefixed units are given).
+- String values accept anything `float()` accepts (scientific notation,
+  underscores, whitespace) plus an optional trailing unit. The `units`
+  argument is always validated; if the string carries units that disagree
+  with a prefixed `units` argument, a "units mismatch" `ValueError` is
+  raised (a bare `"B"` argument — the default — never conflicts). `"iB"`
+  without a prefix letter is not a valid unit.
 - `units` determines whether the `_convert` factor is 1024 (binary: `KiB`,
   `MiB`…, or plain `B`) or 1000 (decimal: `KB`, `MB`…).
 - Once constructed, the conversion direction (binary vs. decimal) is fixed by
