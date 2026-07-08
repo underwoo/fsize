@@ -44,6 +44,7 @@ __all__ = ["FSize"]
 __version__ = "0.4.0"
 
 _UNIT_POWERS: dict[str, int] = {
+    "B": 0,
     "K": 1,
     "M": 2,
     "G": 3,
@@ -52,13 +53,12 @@ _UNIT_POWERS: dict[str, int] = {
     "E": 6,
 }
 
-_RE_STR_PARSE = re.compile(
-    r"(\d*\.?\d+)\s*([KkMmGgTtPpEe]?i?[Bb])?\s*$"
-)
+_RE_STR_PARSE = re.compile(r"(\d*\.?\d+)\s*([KkMmGgTtPpEe]?i?[Bb])?\s*$")
 _RE_UNITS = re.compile(r"([KkMmGgTtPpEe])?(i)?[Bb]$")
 _RE_FORMAT_SPEC = re.compile(
     r"^(?:(?P<fill>.)??(?P<align>[<>^])?)"
-    r"(?P<width>\d+)?(?P<grouping>[_,])?(?P<unit>[KkMmGgTtPpEe])?i?[Bb]?$"
+    r"(?P<width>\d+)?(?P<grouping>[_,])?"
+    r"(?P<unit>[KkMmGgTtPpEe])?(?P<i>i)?(?P<b>[Bb])?$"
 )
 
 
@@ -84,6 +84,8 @@ class FSize(float):
                 "TiB", "PiB", "EiB" or "KB", "MB", "GB", "TB", "PB", "EB".
                 The default is "B" (Bytes).
         """
+        # Remember the source's binary/decimal mode when copying an FSize
+        in_convert = value._convert if isinstance(value, FSize) else None
         try:
             if isinstance(value, str):
                 m = _RE_STR_PARSE.match(value)
@@ -98,7 +100,9 @@ class FSize(float):
             raise ValueError(
                 f"could not convert value to {cls.__name__}: '{value}'"
             ) from exc
-        # The value must be a positive number
+        # The value must be a positive, finite number
+        if not math.isfinite(value):
+            raise ValueError(f"{cls.__name__} must be finite: {value}")
         if value < 0:
             raise ValueError(f"{cls.__name__} cannot be negative: {value}")
         # Perform the conversion to Bytes based on the units given:
@@ -107,7 +111,10 @@ class FSize(float):
             raise ValueError(f"Unknown units: {units}")
         has_i = in_units[2] is not None
         no_prefix = in_units[1] is None
-        convert = 1024 if (has_i or no_prefix) else 1000
+        convert: float = 1024 if (has_i or no_prefix) else 1000
+        if no_prefix and in_convert is not None:
+            # Copying an FSize with unprefixed units keeps its mode
+            convert = in_convert
         if in_units[1] is not None:
             prefix = in_units[1].upper()
             value *= convert ** _UNIT_POWERS[prefix]
@@ -151,9 +158,14 @@ class FSize(float):
           exponent.
 
         Arguments:
-            format_spec (str): The format specifier.  The default is "K", which
-                corresponds to the float format specifier ".4g".  An empty
-                format_spec returns str(self) as per Python's data model.
+            format_spec (str): The format specifier.  The unit may be one
+                of "K", "M", "G", "T", "P", "E", or "B"; a bare "B" (or
+                "iB") formats the value in bytes, and when no unit is
+                given the default is "K".  The precision is chosen from
+                the value and the width so the number avoids scientific
+                notation without showing spurious floating-point digits.
+                An empty format_spec returns str(self) as per Python's
+                data model.
 
         Returns:
             str: The formatted string.
@@ -182,13 +194,13 @@ class FSize(float):
         if match:
             fill = match.group("fill") or fill
             align = match.group("align") or align
-            width = (
-                int(match.group("width"))
-                if match.group("width")
-                else width
-            )
+            width = int(match.group("width")) if match.group("width") else width
             grouping = match.group("grouping") or grouping
-            unit = (match.group("unit") or unit).upper()
+            if match.group("unit"):
+                unit = match.group("unit").upper()
+            elif match.group("i") or match.group("b"):
+                # A bare "B", "b", or "iB" means bytes (no conversion)
+                unit = "B"
         else:
             raise ValueError(
                 f"Unknown format code '{format_spec}' "
@@ -196,16 +208,20 @@ class FSize(float):
             )
 
         # Convert the number to the appropriate unit
-        if unit not in _UNIT_POWERS:
-            raise AssertionError(f"unhandled unit: {unit!r}")
         n = self.real / self._convert ** _UNIT_POWERS[unit]
 
         log_digits = math.floor(math.log10(n)) + 1 if n > 0 else 0
+        # Significant digits in the shortest representation of n; a width
+        # beyond this only pads instead of exposing floating-point noise.
+        natural_digits = max(1, len(re.sub(r"\.|e.*$", "", repr(n)).strip("0")))
+        precision = max(log_digits, min(width, natural_digits), 0)
+        # If rounding carries the value up to the next power of 10, widen
+        # the precision so the result still avoids scientific notation.
+        rounded = float(f"{n:.{precision}g}")
+        if rounded > 0:
+            precision = max(precision, math.floor(math.log10(rounded)) + 1)
         out_format_spec = (
-            f"{fill}{align}{width}{grouping}"
-            + "."
-            + str(max(0, width, log_digits))
-            + "g"
+            f"{fill}{align}{width}{grouping}" + "." + str(precision) + "g"
         )
         try:
             return f"{n:{out_format_spec}}"

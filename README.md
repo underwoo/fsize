@@ -21,9 +21,10 @@ The format specifier is based on the [float format specifier
 mini-language](https://docs.python.org/3/library/string.html#format-specification-mini-language),
 but only accepts the width, and accepts these SI (International System of Units)
 prefixes for binary prefixes (KiB, MiB, GiB, TiB, PiB, EiB) and decimal prefixes
-(KB, MB, GB, TB, PB, EB).  However, how the number is initialized will determine
-if the value will be in converted as binary or decimal, not with the inclusion
-or absence of the "i".
+(KB, MB, GB, TB, PB, EB).  A bare "B" (or "iB") formats the value in bytes; if
+no unit is given the value is formatted in K.  However, how the number is
+initialized will determine if the value will be in converted as binary or
+decimal, not with the inclusion or absence of the "i".
 
 Since the FSize value must be positive, the "+", "-", and " " float specifier
 sign specifiers.

@@ -291,6 +291,26 @@ def test_zero():
     assert format(FSize(0), "K") == "0"
 
 
+def test_non_finite_value():
+    """Test that infinite and NaN values raise ValueError"""
+    for bad in (float("inf"), float("-inf"), float("nan")):
+        with pytest.raises(ValueError) as exc:
+            FSize(bad)
+        assert "must be finite" in str(exc.value)
+
+
+def test_copy_preserves_convert():
+    """Test that constructing an FSize from an FSize keeps its mode"""
+    var = FSize(FSize(1, "KB"))
+    assert var == 1000
+    assert var._convert == 1000
+    assert FSize(FSize(1, "KiB"))._convert == 1024
+    assert FSize(FSize(1, "KB"), "B")._convert == 1000
+    # Explicit prefixed units still dictate the conversion mode
+    assert FSize(FSize(1, "KB"), "KiB")._convert == 1024
+    assert FSize(FSize(1, "KB"), "KiB") == 1000 * 1024
+
+
 def test_negative_value():
     """Test that a negative value raises ValueError"""
     with pytest.raises(ValueError) as exc:
@@ -384,6 +404,22 @@ def test_format_unit():
     assert f"{FSize(1024 * 1024):M}" == "1"
 
 
+def test_format_bytes_unit():
+    """Test that a bare 'B', 'b', or 'iB' formats the value in bytes"""
+    assert format(FSize(2048), "B") == "2048"
+    assert format(FSize(2048), "b") == "2048"
+    assert format(FSize(2048), "iB") == "2048"
+    assert f"{FSize(2048):8B}" == "    2048"
+    assert format(FSize(1, "KiB"), "B") == "1024"
+    assert format(FSize(1, "KB"), "B") == "1000"
+
+
+def test_format_no_unit_defaults_to_k():
+    """Test that a format spec without a unit letter defaults to K"""
+    assert format(FSize(2048), "8") == "       2"
+    assert format(FSize(2048), ",") == "2"
+
+
 def test_format_ib_suffix_accepted():
     """Test that iB suffix in format spec is accepted and ignored"""
     assert f"{FSize(1024 * 1024):MiB}" == f"{FSize(1024 * 1024):M}"
@@ -421,6 +457,26 @@ def test_format_powers_of_ten():
     assert format(FSize(10 * 1024 * 1024), "M") == "10"
     assert format(FSize(10, "KB"), "K") == "10"
     assert format(FSize(100, "KB"), "K") == "100"
+
+
+def test_format_width_does_not_add_noise_digits():
+    """Test that a wide field pads instead of exposing float noise"""
+    assert format(FSize(1.1, "KiB"), "20K") == "                 1.1"
+    assert format(FSize(1.5, "MiB"), "10M") == "       1.5"
+
+
+def test_format_width_shows_real_digits():
+    """Test that a wide field still shows digits the value really has"""
+    # 1.2e6 bytes is exactly 1.1444091796875 MiB
+    assert format(FSize(1.2e6), "20M") == "     1.1444091796875"
+
+
+def test_format_rounding_avoids_scientific():
+    """Test that values rounding up to a power of 10 stay in plain
+    decimal notation instead of switching to scientific notation"""
+    assert format(FSize(9999999.99 * 1024), "K") == "10000000"
+    assert format(FSize(9999999.9 * 1024), "K") == "9999999.9"
+    assert format(FSize(9999.99, "KB"), "K") == "10000"
 
 
 def test_format_decimal():
@@ -493,4 +549,3 @@ def test_format_combined_spec():
     # Just unit (no optional fields)
     assert float(format(x, "KiB")) == pytest.approx(1024.0)
     assert float(format(x, "MiB")) == pytest.approx(1.0)
-

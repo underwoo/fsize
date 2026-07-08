@@ -44,27 +44,29 @@ All commands below assume the virtual environment is activated. Use
 The entire library lives in `src/fsize/__init__.py`. There are no submodules.
 
 **`FSize(value, units="B")`** — The constructor (`__new__`) converts the input
-to bytes and stores the base-10 or base-2 conversion factor (`__convert__` —
+to bytes and stores the base-10 or base-2 conversion factor (`_convert` —
 either 1000 or 1024) on the instance. The internal representation is always
-bytes.
+bytes. The value must be finite and non-negative.
 
-- Accepts a numeric value or a string like `"1.5 GiB"`.
-- `units` determines whether the `__convert__` factor is 1024 (binary: `KiB`,
+- Accepts a numeric value, a string like `"1.5 GiB"`, or another `FSize`
+  (which keeps the source's `_convert` unless prefixed units are given).
+- `units` determines whether the `_convert` factor is 1024 (binary: `KiB`,
   `MiB`…, or plain `B`) or 1000 (decimal: `KB`, `MB`…).
 - Once constructed, the conversion direction (binary vs. decimal) is fixed by
-  `__convert__`.
+  `_convert`.
 
 **`__format__(format_spec)`** — Implements the custom format mini-language:
 ```
 [fill][align][width][grouping][unit][i][B]
 ```
-where `unit` is one of `K M G T P E`. The `i` and trailing `B` are accepted but
-ignored — the actual binary/decimal choice comes from `__convert__` set at
-construction time.
+where `unit` is one of `K M G T P E`. A bare `B` (or `iB`) with no prefix
+formats in bytes; with no unit at all the default is `K`. After a prefix, the
+`i` and trailing `B` are accepted but ignored — the actual binary/decimal
+choice comes from `_convert` set at construction time.
 
 **Conversion methods**: `to_bytes()`, `to_k()`, `to_m()`, `to_g()`, `to_t()`,
 `to_p()`, `to_e()` — each divides `self.real` by the appropriate power of
-`__convert__`.
+`_convert`.
 
 ## Code Style
 
