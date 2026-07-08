@@ -23,11 +23,11 @@ but only accepts the width, and accepts these SI (International System of Units)
 prefixes for binary prefixes (KiB, MiB, GiB, TiB, PiB, EiB) and decimal prefixes
 (KB, MB, GB, TB, PB, EB).  A bare "B" (or "iB") formats the value in bytes; if
 no unit is given the value is formatted in K.  However, how the number is
-initialized will determine if the value will be in converted as binary or
+initialized will determine if the value will be converted as binary or
 decimal, not with the inclusion or absence of the "i".
 
-Since the FSize value must be positive, the "+", "-", and " " float specifier
-sign specifiers.
+Since the FSize value must be positive, the "+", "-", and " " float sign
+specifiers are not supported.
 
 An example would be `f"{size:4MiB}"` to display `size` with at least a width of
 4, but if the number is larger than 4 wide, e.g., `123345`, size will expand to
@@ -100,13 +100,13 @@ Examples
 True
 ```
 2. Format the file size in MB:
-```
+```python
 >>> file1 = FSize(1.2e6, "B")
 >>> print(f"{file1:2M} MB")
 1.1 MB
 ```
 3. Convert a number from GiB to KiB:
-```
+```python
 >>> value = FSize(1, "GiB")
 >>> value.to_k()
 1048576.0
