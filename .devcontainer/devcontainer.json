@@ -1,0 +1,18 @@
+{
+  "name": "FSize Cloud Workspace",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bullseye",
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "python.defaultInterpreterPath": "/usr/local/bin/python"
+      },
+      "extensions": [
+        "ms-python.python",
+        "ms-python.black-formatter",
+        "ms-python.mypy-type-checker",
+        "ms-python.pylint"
+      ]
+    }
+  },
+  "postCreateCommand": "pip install -e '.[dev]' && pre-commit install"
+}
