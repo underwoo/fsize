@@ -41,7 +41,7 @@ from typing import Any, Self
 
 __all__ = ["FSize"]
 
-__version__ = "0.6.0"
+__version__ = "0.6.1"
 
 _UNIT_POWERS: dict[str, int] = {
     "B": 0,
