@@ -10,6 +10,7 @@ requires-python = ">=3.11"
 license = "MIT"
 keywords = ["file", "size"]
 classifiers = [
+    "Development Status :: 4 - Beta",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -21,6 +22,11 @@ authors = [
 ]
 
 dynamic = ["version"]
+
+[project.urls]
+Homepage = "https://github.com/underwoo/fsize"
+Repository = "https://github.com/underwoo/fsize"
+Issues = "https://github.com/underwoo/fsize/issues"
 
 [project.optional-dependencies]
 dev = [

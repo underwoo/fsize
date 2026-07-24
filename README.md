@@ -42,9 +42,6 @@ FSize can be installed using pip:
 pip install fsize
 ```
 
-However, this doesn't work yet, as FSize does not have a package uploaded
-anywhere.
-
 Contributing
 ------------
 
