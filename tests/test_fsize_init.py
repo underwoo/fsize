@@ -292,6 +292,22 @@ def test_invalid_unit_bare_i():
         FSize("1 iB")
 
 
+def test_units_argument_rejects_trailing_newline():
+    """Test that a trailing newline after the units argument is
+    rejected (CWE-20): '$' would otherwise match just before it"""
+    with pytest.raises(ValueError) as exc:
+        FSize(1, "KiB\n")
+    assert "Unknown units: KiB\n" in str(exc.value)
+
+
+def test_string_units_rejects_trailing_newline():
+    """Test that a trailing newline after units in a value string is
+    rejected instead of being silently stripped"""
+    with pytest.raises(ValueError) as exc:
+        FSize("1 GiB\n")
+    assert "could not convert value to FSize" in str(exc.value)
+
+
 def test_string_float_syntax():
     """Test that strings accept anything float() accepts"""
     assert FSize("1e6") == 1e6
@@ -489,6 +505,26 @@ def test_format_ib_suffix_accepted():
 def test_format_width():
     """Test width specifier in format spec"""
     assert f"{FSize(1024):8K}" == "       1"
+
+
+def test_format_width_too_large():
+    """Test that a format width beyond the sane cap raises ValueError
+    instead of allocating a huge string (CWE-400)."""
+    with pytest.raises(ValueError) as exc:
+        format(FSize(123456789), "999999999K")
+    assert "Unknown format code '999999999K'" in str(exc.value)
+    assert "FSize" in str(exc.value)
+
+
+def test_format_width_at_cap_allowed():
+    """Test that a width exactly at the cap is still accepted."""
+    assert len(format(FSize(1), "1000K")) == 1000
+
+
+def test_format_width_one_over_cap_raises():
+    """Test that a width one more than the cap raises ValueError."""
+    with pytest.raises(ValueError):
+        format(FSize(1), "1001K")
 
 
 def test_format_align():
