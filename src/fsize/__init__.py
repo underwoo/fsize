@@ -53,13 +53,18 @@ _UNIT_POWERS: dict[str, int] = {
     "E": 6,
 }
 
-_RE_STR_UNITS = re.compile(r"(?:[KkMmGgTtPpEe]i?)?[Bb]\s*$")
-_RE_UNITS = re.compile(r"(?:([KkMmGgTtPpEe])(i)?)?[Bb]$")
+_RE_STR_UNITS = re.compile(r"(?:[KkMmGgTtPpEe]i?)?[Bb][ \t]*\Z")
+_RE_UNITS = re.compile(r"(?:([KkMmGgTtPpEe])(i)?)?[Bb]\Z")
 _RE_FORMAT_SPEC = re.compile(
     r"^(?:(?P<fill>.)??(?P<align>[<>^])?)"
     r"(?P<width>\d+)?(?P<grouping>[_,])?"
     r"(?P<unit>[KkMmGgTtPpEe])?(?P<i>i)?(?P<b>[Bb])?$"
 )
+
+# Cap on the format-spec width: large widths force a correspondingly
+# large string allocation (CWE-400), so reject anything past a size no
+# real terminal or report would plausibly need.
+_MAX_FORMAT_WIDTH = 1000
 
 
 def _canonical_units(match: re.Match[str]) -> str:
@@ -133,7 +138,12 @@ class FSize(float):
         in_units = arg_units
         if str_units is not None:
             str_match = _RE_UNITS.match(str_units)
-            assert str_match is not None  # _RE_STR_UNITS guarantees this
+            if str_match is None:
+                # _RE_STR_UNITS (with \Z, not $) guarantees this match
+                # succeeds; this is a defensive check, not reachable in
+                # practice, kept explicit instead of `assert` so it does
+                # not depend on `python -O`.
+                raise ValueError(f"Unknown units: {str_units}")
             if _canonical_units(arg_units) != "B" and _canonical_units(
                 str_match
             ) != _canonical_units(arg_units):
@@ -228,6 +238,11 @@ class FSize(float):
             fill = match.group("fill") or fill
             align = match.group("align") or align
             width = int(match.group("width")) if match.group("width") else width
+            if width > _MAX_FORMAT_WIDTH:
+                raise ValueError(
+                    f"Unknown format code '{format_spec}' "
+                    f"for object of type '{self.__class__.__name__}'"
+                )
             grouping = match.group("grouping") or grouping
             if match.group("unit"):
                 unit = match.group("unit").upper()
